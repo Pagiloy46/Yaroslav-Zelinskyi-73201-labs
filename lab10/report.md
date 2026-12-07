@@ -1,165 +1,137 @@
-# Lab 10: Deployment and MLOps
+# Lab 10 Report: Deployment and MLOps
 
 ## 1. Objective
 
-The objective of this laboratory was to deploy a trained Fashion-MNIST CNN model as a REST API, validate its functionality, measure inference performance under concurrent requests, implement automated testing, and explore monitoring and model drift detection.
+The objective of this laboratory was to deploy a trained Fashion-MNIST classification model as a REST API and implement basic MLOps practices.
 
-## 2. Model Artifact and Input Schema
+The work included model loading, API development, automated testing, performance evaluation, CI/CD configuration, request monitoring, and drift detection.
 
-The deployed model is the Baseline CNN trained in Lab 7.
+## 2. Model and Input Schema
 
-- Framework: PyTorch
-- Dataset: Fashion-MNIST
-- Number of classes: 10
-- Input shape: 28 × 28 grayscale image
-- Input type: float32
-- Normalization: mean = 0.2860, standard deviation = 0.3530
-- Output: probabilities for 10 classes
+The final model was reused from Lab 7.
 
-The model is loaded once during application startup rather than on every prediction request.
+| Property | Value |
+|---|---|
+| Dataset | Fashion-MNIST |
+| Input shape | 28 × 28 |
+| Input type | float32 |
+| Output classes | 10 |
+| Number of parameters | 1,258,634 |
+| Test accuracy | 87.80% |
+| Model file | `baseline_model.pth` |
 
-## 3. REST API Implementation
+The API accepts normalized grayscale images and returns class probabilities, the predicted class, and confidence.
 
-The application was implemented using FastAPI.
+The model is loaded once during application startup rather than being reloaded for every request.
 
-Available endpoints:
+## 3. REST API
 
-| Endpoint | Method | Description |
-|---|---|---|
-| `/health` | GET | Checks application and model availability |
-| `/predict` | POST | Returns the predicted class and class probabilities |
+The service was implemented using FastAPI.
 
-The prediction endpoint validates the input image dimensions and returns an HTTP 400 error for an invalid image shape.
+Two main endpoints were created:
 
-The API was tested through the automatically generated Swagger interface.
+- `GET /health` checks service availability and model initialization.
+- `POST /predict` accepts an image and returns a classification result.
+
+Input validation checks the image dimensions and value range. Invalid input is rejected with an HTTP error instead of being passed to the model.
+
+The API was tested through the automatically generated Swagger interface at `/docs`.
+
+Both valid and invalid requests were tested successfully.
 
 ## 4. Automated Testing
 
-Automated tests were implemented using pytest and FastAPI TestClient.
+Pytest was used to validate the application.
 
-The tests cover:
+The test suite included:
 
-- Health endpoint response.
-- Valid image prediction.
-- Invalid image shape handling.
-- Image preprocessing output shape.
-- Preprocessing data type and finite values.
-- Rejection of incorrectly shaped images.
-- Model regression accuracy on 1,000 Fashion-MNIST test images.
+- Health endpoint test
+- Valid prediction test
+- Invalid image shape test
+- Image preprocessing tests
+- Data type and finite-value validation
+- Regression accuracy test
 
-Final test results:
+**Final result: 8 tests passed.**
 
-**8 tests passed, 0 failed.**
+The regression test evaluated 1,000 fixed Fashion-MNIST test images. The measured accuracy was 87.80%, exceeding the configured minimum threshold of 85.80%.
 
-The regression test uses an accuracy threshold of 85.8%, based on the Lab 7 baseline accuracy minus two percentage points.
+## 5. Performance Evaluation
 
-The measured accuracy on the 1,000-image subset was 87.8%.
+The API was evaluated using Locust with concurrent virtual users.
 
-## 5. Load Testing with Locust
+The following measurements were recorded during the final completed load-test run:
 
-Load testing was performed using Locust against the locally deployed FastAPI service.
+| Metric | GET /health | POST /predict | Aggregated |
+|---|---:|---:|---:|
+| Requests | 1,335 | 1,317 | 2,652 |
+| Failures | 0 | 0 | 0 |
+| Median latency | 2 ms | 5 ms | 4 ms |
+| p95 latency | 8 ms | 12 ms | 10 ms |
+| p99 latency | 13 ms | 16 ms | 15 ms |
+| Average latency | 2.90 ms | 6.10 ms | 4.49 ms |
+| Maximum latency | 24 ms | 21 ms | 24 ms |
 
-The experiment included concurrent user levels of 1, 10, 50, and 100.
+The test completed without failed requests.
 
-Both `/health` and `/predict` endpoints were included in the workload.
+The prediction endpoint had higher latency than the health endpoint because it performs model inference.
 
-### 5.1 Load Test Results
+## 6. CI/CD Pipeline
 
-| Concurrent users | Requests | RPS | Median (ms) | p95 (ms) | p99 (ms) | Failures |
-|---:|---:|---:|---:|---:|---:|---:|
-| 1 | 56 | 1.1 | 7 | 13 | 14 | 0% |
-| 10 | 5,517 | 10.1 | 5 | 13 | 14 | 0% |
-| 50 | 2,652 | 49.0 | 4 | 10 | 15 | 0% |
-| 100 | 5,162 | 98.2 | 5 | 13 | 24 | 0% |
+A GitHub Actions workflow was configured to run automatically on pushes and pull requests.
 
-### 5.2 Analysis
+The workflow performs the following operations:
 
-The API handled all tested concurrency levels without recorded request failures.
+1. Checks out the repository.
+2. Sets up Python 3.11.
+3. Installs project dependencies.
+4. Runs the automated test suite.
 
-Throughput increased with the number of concurrent users, reaching 98.2 requests per second at 100 users.
+The final workflow execution completed successfully.
 
-The p99 latency increased to 24 ms at the highest tested concurrency level. This indicates some additional response-time variation under heavier load, while overall latency remained relatively low.
+**CI result: 8 passed, 0 failed.**
 
-The number of requests differs between runs because the tests were not all performed under identical effective durations and startup conditions. Therefore, throughput and latency percentiles are more useful for comparison than raw request counts.
-
-## 6. Continuous Integration
-
-A GitHub Actions workflow was configured to install project dependencies and execute automated tests.
-
-The workflow is stored in:
-
-`lab10/.github/workflows/ci.yml`
-
-The purpose of the workflow is to run tests automatically whenever changes are pushed to the repository.
+The successful GitHub Actions run confirms that the tests can execute in the remote CI environment, not only on the local machine.
 
 ## 7. Monitoring and Drift Detection
 
-The monitoring component records prediction request information, including:
+The project contains separate components for request monitoring and input drift detection.
 
-- Request timestamp.
-- Input data hash.
-- Predicted class.
-- Prediction confidence.
-- Request latency.
+The monitoring design records request information, including timestamps, input identifiers, predictions, confidence values, and inference latency.
 
-The drift detection component compares incoming input distributions with a reference distribution.
+Drift detection compares incoming input distributions with the reference data distribution using statistical methods.
 
-The laboratory uses statistical monitoring to identify potential changes in incoming data. A drift warning can be generated when the statistical threshold is exceeded.
+The configured alert criteria are:
 
-### 7.1 Retraining Policy
+- KS-test p-value below 0.01
+- Population Stability Index (PSI) above 0.2
 
-The proposed retraining policy is:
+These thresholds are used to identify potentially significant changes in incoming data.
 
-- Investigate a drift alert that persists for three consecutive days.
-- Trigger model retraining if prediction accuracy decreases by more than 5%.
-- Validate the new model before deployment.
-- Keep the previous model available for rollback.
+## 8. Retraining Policy
 
-## 8. PyTorch vs ONNX Runtime
+Retraining should be considered when either of the following conditions occurs:
 
-The PyTorch and ONNX models were compared using the same single-sample inference workload on CPU.
+- A drift alert remains active for three consecutive days.
+- Model accuracy decreases by more than 5% compared with the reference performance.
 
-| Metric | PyTorch | ONNX Runtime |
-|---|---:|---:|
-| p50 latency | 1.3782 ms | 0.4990 ms |
-| p95 latency | 1.7361 ms | 0.5361 ms |
-| p99 latency | 2.0484 ms | 0.6849 ms |
-| Model size | 4.805 MB | 4.804 MB |
+Before deploying a retrained model, it should pass the same regression tests and performance checks as the current model.
 
-ONNX Runtime achieved approximately 2.762× speedup compared with PyTorch in this experiment.
+Further details are provided in `retraining_policy.md`.
 
-Numerical validation showed a maximum absolute output difference of 0.00000095, which is within the specified tolerance of 0.0001.
-
-The results indicate that ONNX Runtime provided faster inference while preserving practically equivalent model outputs.
-
-## 9. Energy and Carbon Estimation
-
-CodeCarbon was used to estimate the environmental impact of model execution.
-
-| Workload | Estimated emissions |
-|---|---:|
-| Training: one full epoch | 0.00000286 kg CO₂eq |
-| Inference: one full test dataset pass | 0.00005512 kg CO₂eq |
-
-These values are estimates rather than direct measurements of electrical consumption. They depend on hardware characteristics, runtime conditions, and the estimation methodology.
-
-## 10. Limitations and Technical Debt
+## 9. Technical Debt
 
 Two potential sources of technical debt were identified:
 
-1. **Model and preprocessing dependency:** Changes to the model architecture or normalization parameters must remain synchronized with the API preprocessing implementation.
-2. **Monitoring and retraining automation:** Drift detection currently provides monitoring information, but a production system would require a fully automated retraining, validation, and deployment pipeline.
+1. **Model version management:** The current deployment relies on a checkpoint stored in the repository. A dedicated model registry would provide better versioning and rollback capabilities.
+2. **Monitoring infrastructure:** Local JSONL logging is suitable for a laboratory prototype, but a production system would benefit from centralized log storage, dashboards, and automated alert delivery.
 
-Additional limitations include CPU-specific performance measurements, possible variation caused by background processes, and the limited duration of load tests.
+## 10. Conclusion
 
-## 11. Conclusion
+The Fashion-MNIST model was successfully deployed as a FastAPI service.
 
-The laboratory demonstrated the deployment of a Fashion-MNIST CNN model as a REST API using FastAPI.
+The API supports health checks and image predictions, validates incoming data, and passed all 8 automated tests. The load test completed with zero failed requests and an aggregated p95 latency of 10 ms.
 
-The API passed all eight automated tests and handled load tests with up to 100 concurrent users without recorded failures.
+GitHub Actions successfully executed the test suite after the model checkpoint was added to the repository.
 
-ONNX Runtime achieved approximately 2.762× faster single-sample inference than PyTorch in the measured CPU experiment, with negligible numerical differences.
-
-The laboratory also demonstrated basic monitoring, drift detection, and energy estimation concepts.
-
-Overall, the experiment connected model development with deployment, automated testing, performance evaluation, and operational monitoring.
+The laboratory demonstrated the main stages of a basic MLOps workflow, from model deployment and testing to performance evaluation and monitoring design.
