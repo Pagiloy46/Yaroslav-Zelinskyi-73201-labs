@@ -1,0 +1,29 @@
+
+project:
+  name: "Lab 9 - Benchmarking and Acceleration"
+  seed: 42
+  device: "cpu"
+
+benchmark:
+  warmup_iterations: 10
+  repetitions: 100
+  batch_sizes: [1, 2, 4, 8, 16, 32, 64, 128]
+  thread_counts: [1, 2, 4, 8]
+  latency_batch_size: 1
+
+roofline:
+  matrix_sizes: [128, 256, 512, 1024, 2048]
+  elementwise_size: 10000000
+
+energy:
+  training_runs: 1
+  inference_runs: 1
+
+data:
+  name: "FashionMNIST"
+  root: "data"
+  num_workers: 0
+
+models:
+  pytorch_checkpoint: "lab07/results/baseline_model.pth"
+  onnx_model: "lab08/results/baseline_model.onnx"

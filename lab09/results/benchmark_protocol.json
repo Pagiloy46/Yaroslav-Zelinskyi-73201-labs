@@ -1,0 +1,55 @@
+{
+    "experiment": "Lab 9 - Benchmarking and Acceleration",
+    "created_at": "2026-12-07T22:27:55",
+    "seed": 42,
+    "device": "cpu",
+    "workload": "Single-sample Fashion-MNIST CNN inference",
+    "input_shape": [
+        1,
+        1,
+        28,
+        28
+    ],
+    "warmup_iterations": 10,
+    "measurement_repetitions": 100,
+    "batch_sizes": [
+        1,
+        2,
+        4,
+        8,
+        16,
+        32,
+        64,
+        128
+    ],
+    "thread_counts": [
+        1,
+        2,
+        4,
+        8
+    ],
+    "latency_metrics": [
+        "p50",
+        "p95",
+        "p99"
+    ],
+    "cpu_threads_default": 12,
+    "pytorch_version": "2.3.1+cpu",
+    "onnxruntime_version": "1.18.0",
+    "pytorch_checkpoint": "lab07\\results\\baseline_model.pth",
+    "onnx_model": "lab08\\results\\baseline_model.onnx",
+    "controlled_conditions": [
+        "CPU execution",
+        "Laptop connected to power",
+        "Unnecessary applications closed",
+        "Same input shape for all tests",
+        "Same model weights",
+        "10 warm-up iterations",
+        "100 measurement repetitions"
+    ],
+    "limitations": [
+        "CPU frequency and thermal conditions may affect measurements",
+        "Background processes may introduce variability",
+        "Energy and carbon values are estimates"
+    ]
+}
